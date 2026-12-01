@@ -284,3 +284,6 @@ fetch('cards.json').then(r => r.json()).then(j => {
 }).catch(() => {
   $('#decks').innerHTML = '<p class="empty">cards.json を読み込めません。Live Server などで開いてください。</p>';
 });
+
+// iPhoneのピンチ拡大を無効化(カード拡大はアプリ内の拡大表示を使う)
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault()));

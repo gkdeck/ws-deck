@@ -154,3 +154,10 @@ h1{background:var(--pink);color:#fff;text-align:center;font-size:19px;padding:.5
 /* 検索結果の＋ボタンを大きく */
 .rc .add{width:48px;height:48px;font-size:28px;left:6px;bottom:6px;box-shadow:0 2px 8px #0004;border:2px solid #fff}
 .rc .add:active{transform:scale(.92)}
+
+/* 画像が読み込めないカードは、探しているファイルパスを表示 */
+.bad{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;
+  font-size:10px;line-height:1.3;text-align:center;color:#c0262d;word-break:break-all;background:#fde8e8}
+
+/* ダブルタップ拡大を無効化(タップ・スクロールは通常どおり) */
+html,body,button,.th,.chip,summary{touch-action:manipulation}
