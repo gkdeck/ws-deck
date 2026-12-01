@@ -22,7 +22,14 @@ function sortedIds(d) {
   d.order = o;
   return TY.flatMap(t => o.filter(i => BY[i].typeLabel === t)).concat(o.filter(i => !TY.includes(BY[i].typeLabel)));
 }
-const th = c => `<div class="th" data-id="${c.id}"><img ${c.orientation === 'landscape' ? 'class="land"' : ''} loading="lazy" src="${c.image}" alt="${c.name}"></div>`;
+// 画像が読めないとき: ファイル名を小文字にして1回だけ再試行(GitHubは大文字小文字を区別するため)。それでも駄目なら、探したパスを表示
+function imgFail(el) {
+  const s = el.dataset.orig || el.getAttribute('src');
+  const low = s.replace(/[^/]*$/, m => m.toLowerCase());
+  if (low !== s && !el.dataset.orig) { el.dataset.orig = s; el.src = low; return; }
+  el.outerHTML = `<span class="bad">画像なし<br>${s}</span>`;
+}
+const th = c => `<div class="th" data-id="${c.id}"><img ${c.orientation === 'landscape' ? 'class="land"' : ''} loading="lazy" src="${c.image}" alt="${c.name}" onerror="imgFail(this)"></div>`;
 const info = c => [c.color, c.level != null && 'Lv' + c.level, c.cost != null && 'コスト' + c.cost, c.power != null && 'パワー' + c.power, c.soul != null && 'ソウル' + c.soul].filter(Boolean).join(' ・ ');
 
 let tt;
@@ -202,7 +209,7 @@ async function exportImg(d) {
   x.font = '24px sans-serif'; x.fillStyle = '#ffe3f1';
   x.fillText(`${total(d)}枚　キャラ${cnt(d, 'キャラ')}　イベント${cnt(d, 'イベント')}　CX${cnt(d, 'クライマックス')}`, g + 6, 60);
   const imgs = await Promise.all(ids.map(i => new Promise(r => {
-    const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = BY[i].image;
+    const im = new Image(); im.onload = () => r(im); im.onerror = () => { if (im.dataset.r) return r(null); im.dataset.r = 1; im.src = BY[i].image.replace(/[^/]*$/, m => m.toLowerCase()); }; im.src = BY[i].image;
   })));
   ids.forEach((id, k) => {
     const px = g + (k % cols) * (w + g), py = top + Math.floor(k / cols) * (h + g), im = imgs[k];
