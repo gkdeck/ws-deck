@@ -161,3 +161,7 @@ h1{background:var(--pink);color:#fff;text-align:center;font-size:19px;padding:.5
 
 /* ダブルタップ拡大を無効化(タップ・スクロールは通常どおり) */
 html,body,button,.th,.chip,summary{touch-action:manipulation}
+
+.expm{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.expm button{background:var(--pink);color:#fff;padding:.9em;font-weight:600}
+.expm button+button{background:var(--green)}

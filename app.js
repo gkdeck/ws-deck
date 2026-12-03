@@ -233,9 +233,154 @@ async function exportImg(d) {
   $('#zoom').classList.remove('hidden');
 }
 
+/* ---------- 詳細画像(レベル別・グラフ付き) ---------- */
+const FONT = '"Hiragino Sans","Noto Sans JP",sans-serif';
+const LVC = { 0: '#7ba7f0', 1: '#5cc48f', 2: '#f2c94c', 3: '#f08a7e', CX: '#b57bee' };
+const CCOL = { 黄: '#f5a623', 緑: '#43a047', 赤: '#e53935', 青: '#1e88e5' };
+let expD = null;
+
+function rr(x, px, py, w, h, r) {
+  x.beginPath(); x.moveTo(px + r, py);
+  x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r);
+  x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath();
+}
+const loadImg = c => new Promise(r => {
+  const im = new Image(); im.onload = () => r(im);
+  im.onerror = () => { if (im.dataset.r) return r(null); im.dataset.r = 1; im.src = c.image.replace(/[^/]*$/, m => m.toLowerCase()); };
+  im.src = c.image;
+});
+
+function showCanvas(cv, name) {
+  let url;
+  try { url = cv.toDataURL('image/png'); }
+  catch { return toast('画像化はサーバー経由(Live Server/GitHub Pages)で開いてください'); }
+  $('#zbody').innerHTML = `<h3>${name}</h3><p class="meta">画像を長押しして「"写真"に追加」で保存できます</p>
+    <img src="${url}" alt="デッキ画像" style="max-height:none"><a class="dl" download="${name}.png" href="${url}">ダウンロード</a>`;
+  $('#zoom').classList.remove('hidden');
+}
+
+function expMenu(d) {
+  expD = d;
+  $('#zbody').innerHTML = `<h3>画像で保存</h3><div class="expm">
+    <button data-exp="list">デッキ一覧画像</button>
+    <button data-exp="detail">詳細画像（レベル別・グラフ付き）</button></div>`;
+  $('#zoom').classList.remove('hidden');
+}
+
+async function exportDetail(d) {
+  const ids = sortedIds(d); if (!ids.length) return toast('カードがありません');
+  toast('画像を作成中…');
+  const n = total(d), W = 960, S = 2, CW = 84, CH = 118, OFF = 9, GAP = 16, X0 = 150, XM = W - 30;
+
+  // 集計
+  const col = {}, lv = { 0: 0, 1: 0, 2: 0, 3: 0, CX: 0 }, cxs = []; let trig = 0;
+  ids.forEach(i => {
+    const c = BY[i], k = d.cards[i], cc = c.color || '他';
+    col[cc] = (col[cc] || 0) + k;
+    if ((c.triggers || []).length) trig += k;
+    if (isCX(c)) { lv.CX += k; cxs.push(c); } else { const l = c.level ?? 0; lv[l] = (lv[l] || 0) + k; }
+  });
+  const groups = ['0', '1', '2', '3', 'CX'].filter(g => lv[g]).map(g => ({
+    g, ids: ids.filter(i => g === 'CX' ? isCX(BY[i]) : !isCX(BY[i]) && String(BY[i].level ?? 0) === g)
+  }));
+
+  // レイアウト
+  const panelY = 92, panelH = cxs.length ? 196 : 160;
+  let y = panelY + panelH + 24;
+  groups.forEach(gr => {
+    let xc = X0, line = 0; gr.items = [];
+    gr.ids.forEach(i => {
+      const c = BY[i], k = d.cards[i], land = c.orientation === 'landscape';
+      const cw = land ? CH : CW, ch = land ? CW : CH, sw = cw + (k - 1) * OFF;
+      if (xc + sw > XM && xc > X0) { xc = X0; line++; }
+      gr.items.push({ i, c, k, cw, ch, x: xc, line }); xc += sw + GAP;
+    });
+    gr.y = y; gr.h = (line + 1) * (CH + GAP) + 12; y += gr.h;
+  });
+  const H = y + 24;
+
+  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+  const x = cv.getContext('2d'); x.scale(S, S); x.textBaseline = 'alphabetic';
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+
+  // タイトル
+  x.fillStyle = '#1f2430'; x.font = `bold 44px ${FONT}`; x.fillText(d.name, 30, 66);
+
+  // 統計パネル
+  x.fillStyle = '#f1f5f9'; rr(x, 30, panelY, W - 60, panelH, 18); x.fill();
+  x.strokeStyle = '#d8dee6'; x.lineWidth = 2; x.stroke();
+  x.fillStyle = '#1f2430'; x.font = `bold 60px ${FONT}`; x.fillText(n, 58, panelY + 66);
+  const nw = x.measureText(n).width;
+  x.font = `24px ${FONT}`; x.fillStyle = '#6b7280'; x.fillText('枚', 66 + nw, panelY + 66);
+
+  // 色の枚数 (右寄せ)
+  const order = ['黄', '緑', '赤', '青'].concat(Object.keys(col).filter(k => !'黄緑赤青'.includes(k)));
+  let rx = W - 58; x.font = `22px ${FONT}`;
+  order.filter(k => col[k]).reverse().forEach(k => {
+    const t = `${k} ${col[k]}`, w = x.measureText(t).width;
+    x.fillStyle = '#1f2430'; x.fillText(t, rx - w, panelY + 40);
+    x.fillStyle = CCOL[k] || '#999'; x.beginPath(); x.arc(rx - w - 14, panelY + 33, 7, 0, 7); x.fill();
+    rx -= w + 44;
+  });
+  const tr = `トリガー率 ${Math.round(trig / n * 100)}%（${trig}/${n}）`;
+  x.fillStyle = '#374151'; x.font = `22px ${FONT}`; x.textAlign = 'right'; x.fillText(tr, W - 58, panelY + 74); x.textAlign = 'left';
+
+  // レベル別バー
+  const bx = 58, bw = W - 116, by = panelY + 92;
+  x.save(); rr(x, bx, by, bw, 14, 7); x.clip();
+  let sx = bx; ['0', '1', '2', '3', 'CX'].forEach(g => {
+    if (!lv[g]) return; const w = bw * lv[g] / n;
+    x.fillStyle = LVC[g]; x.fillRect(sx, by, w + 0.5, 14); sx += w;
+  }); x.restore();
+
+  // 凡例
+  let lx = 58; x.font = `22px ${FONT}`;
+  ['0', '1', '2', '3', 'CX'].forEach(g => {
+    if (!lv[g]) return;
+    const t = g === 'CX' ? `CX ${lv.CX}/${CXMAX}` : `Lv ${g} ${lv[g]}`;
+    x.fillStyle = LVC[g]; rr(x, lx, panelY + 116, 18, 18, 4); x.fill();
+    x.fillStyle = '#1f2430'; x.fillText(t, lx + 26, panelY + 133); lx += 26 + x.measureText(t).width + 26;
+  });
+  // CX名の凡例(枠の色つき)
+  lx = 58; let ly = panelY + 160;
+  cxs.forEach(c => {
+    const w = x.measureText(c.name).width;
+    if (lx + w + 50 > W - 58) { lx = 58; ly += 30; }
+    x.strokeStyle = CCOL[c.color] || '#999'; x.lineWidth = 3.5; rr(x, lx + 1.5, ly - 15, 17, 17, 3); x.stroke();
+    x.fillStyle = '#1f2430'; x.fillText(c.name, lx + 28, ly); lx += 28 + w + 24;
+  });
+
+  // レベル別カード一覧
+  const imgs = {}; await Promise.all(ids.map(async i => { imgs[i] = await loadImg(BY[i]); }));
+  groups.forEach((gr, gi) => {
+    if (gi) { x.strokeStyle = '#e5e7eb'; x.lineWidth = 2; x.beginPath(); x.moveTo(30, gr.y - 6); x.lineTo(W - 30, gr.y - 6); x.stroke(); }
+    const cy = gr.y + (gr.h) / 2;
+    x.fillStyle = '#1f2430'; x.font = `bold 28px ${FONT}`; x.fillText(gr.g === 'CX' ? 'CX' : 'Lv ' + gr.g, 34, cy - 2);
+    x.fillStyle = '#6b7280'; x.font = `22px ${FONT}`; x.fillText(gr.g === 'CX' ? `${lv.CX}/${CXMAX}` : lv[gr.g], 34, cy + 28);
+    gr.items.forEach(it => {
+      const py = gr.y + it.line * (CH + GAP) + 6 + (CH - it.ch) / 2, im = imgs[it.i], bc = CCOL[it.c.color] || '#9ca3af';
+      for (let q = 0; q < it.k; q++) {
+        const px = it.x + q * OFF;
+        x.save(); rr(x, px, py, it.cw, it.ch, 6); x.clip();
+        x.fillStyle = '#d9d7e6'; x.fillRect(px, py, it.cw, it.ch);
+        if (im) x.drawImage(im, px, py, it.cw, it.ch);
+        x.restore();
+        x.strokeStyle = bc; x.lineWidth = 3; rr(x, px + 1, py + 1, it.cw - 2, it.ch - 2, 6); x.stroke();
+      }
+      const bx2 = it.x + (it.k - 1) * OFF + it.cw - 4, by2 = py + 4;   // 枚数バッジ
+      x.fillStyle = '#1f2430'; x.beginPath(); x.arc(bx2, by2, 14, 0, 7); x.fill();
+      x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
+      x.fillStyle = '#fff'; x.font = `bold 18px ${FONT}`; x.textAlign = 'center'; x.fillText(it.k, bx2, by2 + 6.5); x.textAlign = 'left';
+    });
+  });
+  showCanvas(cv, d.name + '_詳細');
+}
+
 /* ---------- イベント ---------- */
 document.addEventListener('click', e => {
   const t = e.target;
+  const ex = t.closest('[data-exp]');
+  if (ex) return ex.dataset.exp === 'list' ? exportImg(expD) : exportDetail(expD);
   const m = t.closest('button[data-m]');
   if (m && cur) return move(m.dataset.id, +m.dataset.m);
   const b = t.closest('button[data-a]');
@@ -250,14 +395,14 @@ document.addEventListener('click', e => {
   if (a) {
     const d = decks.find(x => x.id === a.closest('.dk').dataset.d);
     if (a.dataset.act === 'edit') openDeck(d.id);
-    if (a.dataset.act === 'img') exportImg(d);
+    if (a.dataset.act === 'img') expMenu(d);
     if (a.dataset.act === 'del' && confirm(`「${d.name}」を削除しますか？`)) { decks = decks.filter(x => x !== d); save(); renderHome(); }
   }
 });
 $('#newDeck').onclick = newDeck;
 $('#fold').onclick = () => $('#editor').classList.toggle('fold');
 $('#back').onclick = closeDeck;
-$('#exp').onclick = () => exportImg(cur);
+$('#exp').onclick = () => expMenu(cur);
 $('#openSheet').onclick = openSheet;
 $('#closeSheet').onclick = closeSheet;
 $('.filters').addEventListener('toggle', e => wide(e.target.open));  // 絞り込みを開く → 広げる
