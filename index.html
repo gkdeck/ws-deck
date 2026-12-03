@@ -21,6 +21,12 @@
   <button id="newDeck" class="fab" aria-label="新しいデッキ">＋</button>
 </main>
 
+<!-- カード検索ページ -->
+<section id="search" class="hidden">
+  <h1>カード検索</h1>
+  <div id="paneSearch"></div>
+</section>
+
 <!-- デッキ編集（上：デッキ全体 / 下：枚数調整） -->
 <section id="editor" class="hidden">
   <header class="bar">
@@ -47,14 +53,7 @@
     <button id="closeSheet" class="x" aria-label="閉じる">✕</button>
   </div>
   <div class="sbody">
-    <input id="q" class="search" type="search" placeholder="カード名・効果・特徴で検索">
-    <details class="filters">
-      <summary>絞り込み <span id="fcount"></span></summary>
-      <div id="filters"></div>
-      <button id="reset" class="ghost">条件をリセット</button>
-    </details>
-    <div id="hits" class="hits"></div>
-    <div id="results" class="results"></div>
+    <div id="paneSheet"></div>
   </div>
 </div>
 
@@ -65,6 +64,14 @@
     <div id="zbody"></div>
   </div>
 </div>
+<!-- 下部ナビ -->
+<nav id="nav">
+  <button class="nb on" data-tab="home" aria-label="ホーム">
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M10 20v-6h4v6"/></svg><span>ホーム</span></button>
+  <button class="nb" data-tab="search" aria-label="カード検索">
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>カード検索</span></button>
+</nav>
+
 <div id="toast" class="toast"></div>
 
 <script src="app.js"></script>

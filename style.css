@@ -165,3 +165,24 @@ html,body,button,.th,.chip,summary{touch-action:manipulation}
 .expm{display:flex;flex-direction:column;gap:10px;margin-top:14px}
 .expm button{background:var(--pink);color:#fff;padding:.9em;font-weight:600}
 .expm button+button{background:var(--green)}
+
+/* カード検索バーはスクロールしても上に固定 */
+.sbody #q{position:sticky;top:6px;z-index:4;box-shadow:0 0 0 8px #fbfff6,0 6px 10px 6px #fbfff6}
+
+/* 検索バーはスクロールしても上に固定 */
+.q{position:sticky;top:0;z-index:3;box-shadow:0 0 0 10px var(--sbg),0 8px 14px 6px var(--sbg)}
+.sbody{--sbg:#fbfff6}
+
+/* 下部ナビ・カード検索ページ */
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:#fff;border-top:3px solid var(--pink);
+  padding-bottom:env(safe-area-inset-bottom)}
+#nav.hidden{display:none}
+.nb{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border-radius:0;padding:8px 0 6px;
+  color:#8a8794;font-size:11px;font-weight:600}
+.nb.on{color:var(--pink)}
+#home .fab{bottom:calc(env(safe-area-inset-bottom) + 84px)}
+#home{padding-bottom:170px}
+#search{--sbg:#f1f7e6;position:fixed;inset:0;bottom:calc(64px + env(safe-area-inset-bottom));overflow:auto;background:var(--bg);
+  padding:calc(env(safe-area-inset-top) + 12px) 14px 24px}
+#search>*{max-width:720px;margin-left:auto;margin-right:auto}
+#search .filters{background:#fff}

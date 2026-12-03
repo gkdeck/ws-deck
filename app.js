@@ -61,12 +61,12 @@ function newDeck() {
 
 function openDeck(id) {
   cur = decks.find(d => d.id === id);
-  $('#home').classList.add('hidden'); $('#editor').classList.remove('hidden');
+  $('#home').classList.add('hidden'); $('#nav').classList.add('hidden'); $('#editor').classList.remove('hidden');
   $('#dname').value = cur.name; renderDeck();
 }
 function closeDeck() {
   closeSheet(); cur = null;
-  $('#editor').classList.add('hidden'); $('#home').classList.remove('hidden'); renderHome();
+  $('#editor').classList.add('hidden'); $('#nav').classList.remove('hidden'); tab('home');
 }
 
 /* ---------- デッキ編集 ---------- */
@@ -111,60 +111,93 @@ function renderDeck() {
   }).join('');
 }
 
-/* ---------- 検索・絞り込み ---------- */
-const F = { type: new Set(), color: new Set(), level: new Set(), tag: new Set(), cmin: '', cmax: '', pmin: '', pmax: '' };
+/* ---------- 検索・絞り込み(シートとカード検索ページで共用) ---------- */
 const uniq = f => [...new Set(CARDS.flatMap(c => [].concat(c[f] ?? [])))];
 const chips = (name, vals, dot) => `<div class="chips" data-f="${name}">` + vals.map(v =>
   `<button class="chip" data-v="${v}">${dot && DOT[v] ? `<i style="background:${DOT[v]}"></i>` : ''}${v}</button>`).join('') + '</div>';
 const rng = (a, b) => `<div class="rng"><input type="number" inputmode="numeric" data-r="${a}" placeholder="最小"> ～ <input type="number" inputmode="numeric" data-r="${b}" placeholder="最大"></div>`;
 
-function buildFilters() {
-  const lv = uniq('level').sort((a, b) => a - b), tags = uniq('effectTags').sort();
-  $('#filters').innerHTML =
-    `<h4>種類</h4>${chips('type', TY.filter(t => uniq('typeLabel').includes(t)))}
-     <h4>色</h4>${chips('color', uniq('color'), true)}
-     <h4>レベル</h4>${chips('level', lv)}
-     <h4>コスト</h4>${rng('cmin', 'cmax')}
-     <h4>パワー</h4>${rng('pmin', 'pmax')}
-     <h4>効果タグ</h4>${chips('tag', tags)}`;
-}
+const panes = [];
+function makeSearch(root, canAdd) {
+  const F = { type: new Set(), color: new Set(), level: new Set(), tag: new Set(), cmin: '', cmax: '', pmin: '', pmax: '' };
+  root.innerHTML = `<input class="search q" type="search" placeholder="カード名・効果・特徴で検索">
+    <details class="filters"><summary>絞り込み <span class="fcount"></span></summary><div class="fbody"></div>
+    <button class="ghost reset">条件をリセット</button></details>
+    <div class="hits"></div><div class="results"></div>`;
+  const q = root.querySelector('.q'), fb = root.querySelector('.fbody');
 
-function match(c) {
-  const hay = [c.name, c.number, c.effectText, (c.traits || []).join(' ')].join(' ').toLowerCase();
-  if (!$('#q').value.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w))) return false;
-  if (F.type.size && !F.type.has(c.typeLabel)) return false;
-  if (F.color.size && !F.color.has(c.color)) return false;
-  if (F.level.size && !F.level.has(String(c.level))) return false;
-  if (F.tag.size && !(c.effectTags || []).some(t => F.tag.has(t))) return false;
-  if (F.cmin !== '' && !(c.cost >= +F.cmin)) return false;
-  if (F.cmax !== '' && !(c.cost <= +F.cmax)) return false;
-  if (F.pmin !== '' && !(c.power >= +F.pmin)) return false;
-  if (F.pmax !== '' && !(c.power <= +F.pmax)) return false;
-  return true;
+  const match = c => {
+    const hay = [c.name, c.number, c.effectText, (c.traits || []).join(' ')].join(' ').toLowerCase();
+    if (!q.value.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w))) return false;
+    if (F.type.size && !F.type.has(c.typeLabel)) return false;
+    if (F.color.size && !F.color.has(c.color)) return false;
+    if (F.level.size && !F.level.has(String(c.level))) return false;
+    if (F.tag.size && !(c.effectTags || []).some(t => F.tag.has(t))) return false;
+    if (F.cmin !== '' && !(c.cost >= +F.cmin)) return false;
+    if (F.cmax !== '' && !(c.cost <= +F.cmax)) return false;
+    if (F.pmin !== '' && !(c.power >= +F.pmin)) return false;
+    if (F.pmax !== '' && !(c.power <= +F.pmax)) return false;
+    return true;
+  };
+  const render = () => {
+    const list = CARDS.filter(match).sort(sortC);
+    root.querySelector('.hits').textContent = `${list.length}件`;
+    root.querySelector('.results').innerHTML = list.map(c => `<div class="rc">${th(c)}<span class="bd"></span>` +
+      (canAdd ? `<button class="add" data-a="1" data-id="${c.id}" aria-label="${c.name}を追加">＋</button>` : '') + '</div>').join('');
+    const act = F.type.size + F.color.size + F.level.size + F.tag.size + ['cmin', 'cmax', 'pmin', 'pmax'].filter(k => F[k] !== '').length;
+    root.querySelector('.fcount').textContent = act ? `(${act})` : '';
+    updBadges();
+  };
+  const build = () => {
+    const lv = uniq('level').sort((a, b) => a - b), tags = uniq('effectTags').sort();
+    fb.innerHTML =
+      `<h4>種類</h4>${chips('type', TY.filter(t => uniq('typeLabel').includes(t)))}
+       <h4>色</h4>${chips('color', uniq('color'), true)}
+       <h4>レベル</h4>${chips('level', lv)}
+       <h4>コスト</h4>${rng('cmin', 'cmax')}
+       <h4>パワー</h4>${rng('pmin', 'pmax')}
+       <h4>効果タグ</h4>${chips('tag', tags)}`;
+    render();
+  };
+  q.oninput = render;
+  fb.addEventListener('click', e => {
+    const ch = e.target.closest('.chip'); if (!ch) return;
+    const s = F[ch.parentNode.dataset.f], v = ch.dataset.v;
+    s.has(v) ? s.delete(v) : s.add(v); ch.classList.toggle('on'); render();
+  });
+  fb.addEventListener('input', e => { if (e.target.dataset.r) { F[e.target.dataset.r] = e.target.value; render(); } });
+  root.querySelector('.reset').onclick = () => {
+    ['type', 'color', 'level', 'tag'].forEach(k => F[k].clear());
+    ['cmin', 'cmax', 'pmin', 'pmax'].forEach(k => F[k] = '');
+    fb.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+    fb.querySelectorAll('input').forEach(i => i.value = ''); q.value = ''; render();
+  };
+  const p = { root, render, build }; panes.push(p); return p;
 }
-
-function renderResults() {
-  const list = CARDS.filter(match).sort(sortC);
-  $('#hits').textContent = `${list.length}件`;
-  $('#results').innerHTML = list.map(c => `<div class="rc">${th(c)}<span class="bd"></span>
-    <button class="add" data-a="1" data-id="${c.id}" aria-label="${c.name}を追加">＋</button></div>`).join('');
-  const act = F.type.size + F.color.size + F.level.size + F.tag.size + ['cmin', 'cmax', 'pmin', 'pmax'].filter(k => F[k] !== '').length;
-  $('#fcount').textContent = act ? `(${act})` : '';
-  updBadges();
-}
+const sheetPane = makeSearch($('#paneSheet'), true);
+const pagePane = makeSearch($('#paneSearch'), false);
 
 function updBadges() {
   if (!cur) return;
-  $$('#results .rc').forEach(el => {
+  $$('#paneSheet .rc').forEach(el => {
     const n = cur.cards[el.querySelector('.th').dataset.id] || 0;
     el.querySelector('.bd').textContent = n ? '×' + n : '';
   });
   if (zid && $('#zc')) $('#zc').textContent = cur.cards[zid] || 0;
 }
 
+/* ---------- 下部ナビ(ホーム / カード検索) ---------- */
+function tab(name) {
+  $('#home').classList.toggle('hidden', name !== 'home');
+  $('#search').classList.toggle('hidden', name !== 'search');
+  $$('#nav .nb').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  if (name === 'home') renderHome();
+}
+$$('#nav .nb').forEach(b => b.onclick = () => tab(b.dataset.tab));
+
 /* ---------- シート（✕・下スワイプで閉じる） ---------- */
 const wide = on => $('#sheet').classList.toggle('wide', on);
-const openSheet = () => { $('#editor').classList.add('adding'); $('#sheet').classList.add('open'); renderResults(); };
+const openSheet = () => { $('#editor').classList.add('adding'); $('#sheet').classList.add('open'); sheetPane.render(); };
 const closeSheet = () => { const s = $('#sheet'); s.style.transform = ''; s.classList.remove('open', 'wide'); $('#editor').classList.remove('adding'); };
 let sy = null;
 $('#grab').addEventListener('touchstart', e => { sy = e.touches[0].clientY; $('#sheet').classList.add('drag'); }, { passive: true });
@@ -386,11 +419,6 @@ document.addEventListener('click', e => {
   const b = t.closest('button[data-a]');
   if (b && cur) return add(b.dataset.id, +b.dataset.a);
   const h = t.closest('.th'); if (h && BY[h.dataset.id]) return zoom(h.dataset.id);
-  const ch = t.closest('.chip');
-  if (ch) {
-    const s = F[ch.parentNode.dataset.f], v = ch.dataset.v;
-    s.has(v) ? s.delete(v) : s.add(v); ch.classList.toggle('on'); return renderResults();
-  }
   const a = t.closest('[data-act]');
   if (a) {
     const d = decks.find(x => x.id === a.closest('.dk').dataset.d);
@@ -405,27 +433,17 @@ $('#back').onclick = closeDeck;
 $('#exp').onclick = () => expMenu(cur);
 $('#openSheet').onclick = openSheet;
 $('#closeSheet').onclick = closeSheet;
-$('.filters').addEventListener('toggle', e => wide(e.target.open));  // 絞り込みを開く → 広げる
+$('#paneSheet .filters').addEventListener('toggle', e => wide(e.target.open));  // 絞り込みを開く → 広げる
 $('#zx').onclick = closeZoom;
 $('#zoom').addEventListener('click', e => { if (e.target.id === 'zoom') closeZoom(); });
 $('#dq').oninput = renderHome;
-$('#q').oninput = renderResults;
 $('#dname').oninput = e => { cur.name = e.target.value || '名称未設定'; cur.updated = Date.now(); save(); };
-$('#filters').addEventListener('input', e => {
-  if (e.target.dataset.r) { F[e.target.dataset.r] = e.target.value; renderResults(); }
-});
-$('#reset').onclick = () => {
-  ['type', 'color', 'level', 'tag'].forEach(k => F[k].clear());
-  ['cmin', 'cmax', 'pmin', 'pmax'].forEach(k => F[k] = '');
-  $$('#filters .chip').forEach(c => c.classList.remove('on'));
-  $$('#filters input').forEach(i => i.value = ''); $('#q').value = ''; renderResults();
-};
 
 /* ---------- 起動 ---------- */
 fetch('cards.json').then(r => r.json()).then(j => {
   CARDS = Array.isArray(j) ? j : (j.cards || []);
   CARDS.forEach(c => BY[c.id] = c);
-  buildFilters(); renderHome();
+  panes.forEach(p => p.build()); renderHome();
 }).catch(() => {
   $('#decks').innerHTML = '<p class="empty">cards.json を読み込めません。Live Server などで開いてください。</p>';
 });
