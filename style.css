@@ -44,7 +44,7 @@ h1{font-size:20px;margin:18px 4px 12px}
 .stat{font-size:13px;color:var(--sub)}
 .stat b{font-size:18px;color:var(--ink);margin-right:6px}
 .stat b.ok{color:#1a9d55}
-.mini{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+.mini{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 .mc{position:relative}
 .bd{position:absolute;right:0;bottom:0;background:#000b;color:#fff;font-weight:700;font-size:12px;min-width:18px;text-align:center;border-radius:6px 0 6px 0;padding:0 4px}
 .st{display:flex;align-items:center;gap:10px}
@@ -90,7 +90,7 @@ h1{font-size:20px;margin:18px 4px 12px}
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#1d1b2eee;color:#fff;padding:.6em 1.2em;border-radius:999px;
   opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;white-space:nowrap}
 .toast.on{opacity:1}
-@media (min-width:700px){.results{grid-template-columns:repeat(5,1fr)}.mini{grid-template-columns:repeat(12,1fr)}}
+@media (min-width:700px){.results{grid-template-columns:repeat(5,1fr)}.mini{grid-template-columns:repeat(10,1fr)}}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}}
 
 /* 枚数調整：3枚横並びのタイル */
@@ -186,3 +186,5 @@ html,body,button,.th,.chip,summary{touch-action:manipulation}
   padding:calc(env(safe-area-inset-top) + 12px) 14px 24px}
 #search>*{max-width:720px;margin-left:auto;margin-right:auto}
 #search .filters{background:#fff}
+
+#zbody .bad{position:static;display:block;min-height:120px;border-radius:10px;margin-bottom:12px;justify-content:center}

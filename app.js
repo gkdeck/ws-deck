@@ -78,10 +78,8 @@ function add(id, n) {
     const same = Object.entries(d.cards).filter(([i]) => BY[i] && key(BY[i]) === key(c)).reduce((a, [, v]) => a + v, 0);
     if (same >= LIM) return toast('同じカードは4枚までです');
   }
-  if (!have) {  // 新規カードは同じ種類の中で番号順の位置に入れる
-    sortedIds(d);
-    const k = d.order.findIndex(i => BY[i].typeLabel === c.typeLabel && sortC(BY[i], c) > 0);
-    k < 0 ? d.order.push(id) : d.order.splice(k, 0, id);
+  if (!have) {  // 新規カードは追加した順(末尾)に入れる。種類ごとのまとまりは表示側で保たれる
+    sortedIds(d); d.order.push(id);
   }
   const v = have + n;
   if (v <= 0) delete d.cards[id]; else d.cards[id] = v;
@@ -217,7 +215,7 @@ $('#grab').addEventListener('touchend', e => {
 /* ---------- 拡大 ---------- */
 function zoom(id) {
   const c = BY[id]; zid = id;
-  $('#zbody').innerHTML = `<img src="${c.image}" alt="${c.name}"><h3>${c.name}</h3>
+  $('#zbody').innerHTML = `<img src="${c.image}" alt="${c.name}" onerror="imgFail(this)"><h3>${c.name}</h3>
     <p class="meta">${c.number}　${c.rarity || ''}　${c.typeLabel}</p>
     <p class="meta">${info(c)}</p>
     ${c.traits && c.traits.length ? `<p class="meta">特徴：${c.traits.join('・')}</p>` : ''}
@@ -313,7 +311,7 @@ async function exportDetail(d) {
     if ((c.triggers || []).length) trig += k;
     if (isCX(c)) { lv.CX += k; cxs.push(c); } else { const l = c.level ?? 0; lv[l] = (lv[l] || 0) + k; }
   });
-  const groups = ['0', '1', '2', '3', 'CX'].filter(g => lv[g]).map(g => ({
+  const groups = ['3', '2', '1', '0', 'CX'].filter(g => lv[g]).map(g => ({
     g, ids: ids.filter(i => g === 'CX' ? isCX(BY[i]) : !isCX(BY[i]) && String(BY[i].level ?? 0) === g)
   }));
 
