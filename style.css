@@ -188,3 +188,7 @@ html,body,button,.th,.chip,summary{touch-action:manipulation}
 #search .filters{background:#fff}
 
 #zbody .bad{position:static;display:block;min-height:120px;border-radius:10px;margin-bottom:12px;justify-content:center}
+
+.dk{cursor:pointer}
+.acts button[data-act=more]{flex:0 0 64px;font-size:20px;line-height:1}
+.expm button.danger{background:#fde8e8;color:#c0262d}

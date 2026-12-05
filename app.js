@@ -47,7 +47,7 @@ function renderHome() {
     return `<div class="dk" data-d="${d.id}">
       <div class="cov">${ids.length ? th(BY[ids[0]]) : ''}</div>
       <b>${d.name}</b><small class="${n === MAXD ? 'ok' : ''}">${n}/${MAXD}枚</small>
-      <div class="acts"><button data-act="img">画像</button><button data-act="edit">編集</button><button data-act="del">削除</button></div>
+      <div class="acts"><button data-act="img">画像</button><button data-act="more" aria-label="その他">…</button></div>
     </div>`;
   }).join('') : '<p class="empty">デッキがありません。右下の＋で作成</p>';
 }
@@ -298,6 +298,14 @@ function expMenu(d) {
   $('#zoom').classList.remove('hidden');
 }
 
+function deckMenu(d) {
+  expD = d;
+  $('#zbody').innerHTML = `<h3>${d.name}</h3><div class="expm">
+    <button data-exp="menu">デッキ画像保存</button>
+    <button class="danger" data-del="1">デッキ削除</button></div>`;
+  $('#zoom').classList.remove('hidden');
+}
+
 async function exportDetail(d) {
   const ids = sortedIds(d); if (!ids.length) return toast('カードがありません');
   toast('画像を作成中…');
@@ -411,7 +419,11 @@ async function exportDetail(d) {
 document.addEventListener('click', e => {
   const t = e.target;
   const ex = t.closest('[data-exp]');
-  if (ex) return ex.dataset.exp === 'list' ? exportImg(expD) : exportDetail(expD);
+  if (ex) { const k = ex.dataset.exp; return k === 'list' ? exportImg(expD) : k === 'detail' ? exportDetail(expD) : expMenu(expD); }
+  const dl = t.closest('[data-del]');
+  if (dl) { if (confirm(`「${expD.name}」を削除しますか？`)) { decks = decks.filter(x => x !== expD); save(); closeZoom(); renderHome(); } return; }
+  const dk = t.closest('.dk');   // デッキのカード内(ボタン以外)をタップ → 編集画面
+  if (dk && !t.closest('.acts')) return openDeck(dk.dataset.d);
   const m = t.closest('button[data-m]');
   if (m && cur) return move(m.dataset.id, +m.dataset.m);
   const b = t.closest('button[data-a]');
@@ -420,9 +432,8 @@ document.addEventListener('click', e => {
   const a = t.closest('[data-act]');
   if (a) {
     const d = decks.find(x => x.id === a.closest('.dk').dataset.d);
-    if (a.dataset.act === 'edit') openDeck(d.id);
     if (a.dataset.act === 'img') expMenu(d);
-    if (a.dataset.act === 'del' && confirm(`「${d.name}」を削除しますか？`)) { decks = decks.filter(x => x !== d); save(); renderHome(); }
+    if (a.dataset.act === 'more') deckMenu(d);
   }
 });
 $('#newDeck').onclick = newDeck;
