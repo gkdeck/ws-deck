@@ -27,6 +27,18 @@
   <div id="paneSearch"></div>
 </section>
 
+<!-- 大会デッキページ -->
+<section id="tour" class="hidden">
+  <h1>大会デッキ</h1>
+  <input id="tq" class="search" type="search" placeholder="店名・タイトルで検索">
+  <div id="tchips" class="chips tchips">
+    <button class="chip on" data-r="all">すべて</button><button class="chip" data-r="優勝">優勝</button><button class="chip" data-r="入賞">入賞</button>
+  </div>
+  <p id="tcount" class="hits"></p>
+  <div id="tourlist" class="tgrid"></div>
+  <p class="meta credit">デッキ画像は「しろくろ速報」の記事より表示しています。権利は各記事・作成者に帰属します。</p>
+</section>
+
 <!-- デッキ編集（上：デッキ全体 / 下：枚数調整） -->
 <section id="editor" class="hidden">
   <header class="bar">
@@ -64,12 +76,27 @@
     <div id="zbody"></div>
   </div>
 </div>
+<!-- 一人回し -->
+<section id="play" class="hidden">
+  <header class="pbar"><button id="pclose" aria-label="閉じる">✕</button><b id="ptitle"></b><span id="pturn" class="pturn"></span></header>
+  <div id="pboard" class="pboard"></div>
+  <div id="pview" class="pvp hidden">
+    <div class="pvh"><b id="pvtitle"></b><span id="pvact"></span><button id="pvclose" class="x2" aria-label="閉じる">✕</button></div>
+    <div id="pvgrid" class="pvstrip"></div>
+  </div>
+  <div class="pctl"><button id="pundo">戻す</button><button id="pinit">初期化</button><button id="pdraw" class="pri">ドロー</button><button id="pnext" class="pri2">次ターン</button></div>
+  <div class="phh">手札 <b id="phn"></b>枚　<small>カードを長押しでテキスト / タップで レスト→リバース→スタンド</small></div>
+  <div id="phand" class="phand" data-drop="hand"></div>
+</section>
+
 <!-- 下部ナビ -->
 <nav id="nav">
   <button class="nb on" data-tab="home" aria-label="ホーム">
     <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M10 20v-6h4v6"/></svg><span>ホーム</span></button>
   <button class="nb" data-tab="search" aria-label="カード検索">
     <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>カード検索</span></button>
+  <button class="nb" data-tab="tour" aria-label="大会">
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6M10 17h4"/></svg><span>大会</span></button>
 </nav>
 
 <div id="toast" class="toast"></div>

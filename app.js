@@ -188,6 +188,8 @@ function updBadges() {
 function tab(name) {
   $('#home').classList.toggle('hidden', name !== 'home');
   $('#search').classList.toggle('hidden', name !== 'search');
+  $('#tour').classList.toggle('hidden', name !== 'tour');
+  if (name === 'tour' && !TOURS) loadTours();
   $$('#nav .nb').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   if (name === 'home') renderHome();
 }
@@ -264,6 +266,70 @@ async function exportImg(d) {
   $('#zoom').classList.remove('hidden');
 }
 
+/* ---------- 大会デッキ(しろくろ速報の記事一覧 + 手動登録 tournaments.json) ---------- */
+const TOUR_API = 'https://ws4696.xyz/wp-json/wp/v2/posts?search=' + encodeURIComponent('ガールズ＆パンツァー') +
+  '&per_page=100&orderby=date&order=desc&_fields=id,date,link,title,content';
+let TOURS = null, TNOTE = '';
+const TF = { r: 'all', q: '' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dec = h => new DOMParser().parseFromString(h, 'text/html').documentElement.textContent;
+
+function normTour(o) {
+  const t = o.title || '', m = t.match(/[(（]([^)）]+)[)）]/);
+  const result = o.result || (/準優勝|入賞|ベスト\d+|TOP\d+/i.test(t) ? '入賞' : /優勝/.test(t) ? '優勝' : 'デッキ');
+  return { title: t, date: (o.date || '').slice(0, 10), url: o.url, image: o.image || '', result, shop: o.shop || (m ? m[1] : '') };
+}
+function tourFromPost(p) {
+  const title = dec(p.title.rendered);
+  if (!/ガールズ[＆&]パンツァー/.test(title) || !/デッキレシピ/.test(title)) return null;
+  const doc = new DOMParser().parseFromString(p.content.rendered, 'text/html');
+  const imgs = [...doc.querySelectorAll('img')].map(i => i.getAttribute('data-src') || i.getAttribute('src') || '').filter(s => s.includes('/uploads/'));
+  return normTour({ title, date: p.date, url: p.link, image: imgs.find(s => /\/deck-/.test(s)) || imgs[0] });
+}
+
+async function loadTours() {
+  $('#tcount').textContent = '読み込み中…';
+  let items = []; TNOTE = '';
+  try {
+    const r = await fetch(TOUR_API); if (!r.ok) throw new Error(r.status);
+    items = (await r.json()).map(tourFromPost).filter(Boolean);
+    try { localStorage.setItem('ws_tours', JSON.stringify(items)); } catch {}
+  } catch {
+    try { items = JSON.parse(localStorage.getItem('ws_tours') || '[]'); } catch {}
+    TNOTE = '自動取得できなかったため、保存済み・手動登録のデータを表示中';
+  }
+  try { const m = await (await fetch('tournaments.json')).json(); items = items.concat(m.map(normTour)); } catch {}
+  const seen = new Set();
+  TOURS = items.filter(o => o.url && !seen.has(o.url) && seen.add(o.url)).sort((a, b) => b.date.localeCompare(a.date));
+  renderTours();
+}
+
+function renderTours() {
+  const q = TF.q.toLowerCase();
+  const list = TOURS.map((o, i) => ({ o, i })).filter(({ o }) =>
+    (TF.r === 'all' || o.result === TF.r) && (o.title + o.shop).toLowerCase().includes(q));
+  $('#tcount').textContent = `${list.length}件` + (TNOTE ? '　' + TNOTE : '');
+  $('#tourlist').innerHTML = list.length ? list.map(({ o, i }) => `<div class="tt" data-i="${i}" role="button" tabindex="0">
+    <div class="tim">${o.image ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(o.image)}" alt="${esc(o.title)}" onerror="this.outerHTML='<span class=bad>画像を読み込めません</span>'">` : '<span class="bad">画像なし</span>'}</div>
+    <div class="tcap"><span class="rb">${esc(o.result)}</span><small>${esc(o.date)}</small></div>
+    <div class="tshop">${esc(o.shop || o.title)}</div></div>`).join('')
+    : '<p class="empty">該当する記事がありません</p>';
+}
+
+function showTour(i) {
+  const o = TOURS[i];
+  $('#zbody').innerHTML = `${o.image ? `<img src="${esc(o.image)}" referrerpolicy="no-referrer" alt="${esc(o.title)}" style="max-height:none;width:100%">` : ''}
+    <h3>${esc(o.shop || o.title)}</h3><p class="meta">${esc(o.date)}　${esc(o.result)}</p>
+    <p class="meta">出典：しろくろ速報</p>
+    <a class="dl" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">元の記事を開く</a>`;
+  $('#zoom').classList.remove('hidden');
+}
+$('#tq').oninput = e => { TF.q = e.target.value; if (TOURS) renderTours(); };
+$('#tchips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  TF.r = b.dataset.r; $$('#tchips .chip').forEach(c => c.classList.toggle('on', c === b)); if (TOURS) renderTours();
+});
+
 /* ---------- 詳細画像(レベル別・グラフ付き) ---------- */
 const FONT = '"Hiragino Sans","Noto Sans JP",sans-serif';
 const LVC = { 0: '#7ba7f0', 1: '#5cc48f', 2: '#f2c94c', 3: '#f08a7e', CX: '#b57bee' };
@@ -301,6 +367,7 @@ function expMenu(d) {
 function deckMenu(d) {
   expD = d;
   $('#zbody').innerHTML = `<h3>${d.name}</h3><div class="expm">
+    <button data-solo="1">一人回し</button>
     <button data-exp="menu">デッキ画像保存</button>
     <button class="danger" data-del="1">デッキ削除</button></div>`;
   $('#zoom').classList.remove('hidden');
@@ -418,6 +485,10 @@ async function exportDetail(d) {
 /* ---------- イベント ---------- */
 document.addEventListener('click', e => {
   const t = e.target;
+  const so = t.closest('[data-solo]');
+  if (so) { closeZoom(); return startPlay(expD); }
+  const tt = t.closest('.tt');
+  if (tt && TOURS) return showTour(+tt.dataset.i);
   const ex = t.closest('[data-exp]');
   if (ex) { const k = ex.dataset.exp; return k === 'list' ? exportImg(expD) : k === 'detail' ? exportDetail(expD) : expMenu(expD); }
   const dl = t.closest('[data-del]');
@@ -447,6 +518,154 @@ $('#zx').onclick = closeZoom;
 $('#zoom').addEventListener('click', e => { if (e.target.id === 'zoom') closeZoom(); });
 $('#dq').oninput = renderHome;
 $('#dname').oninput = e => { cur.name = e.target.value || '名称未設定'; cur.updated = Date.now(); save(); };
+
+/* ---------- 一人回し (ドラッグ&ドロップ) ---------- */
+/*PLAYLOGIC*/
+const ZN = { deck: '山札', hand: '手札', wait: '控え室', stock: 'ストック', clock: 'クロック', level: 'レベル', cx: 'CX置場', mem: '思い出',
+  f0: '前列左', f1: '前列中', f2: '前列右', b0: '後列左', b1: '後列右' };
+const STAGE = ['f0', 'f1', 'f2', 'b0', 'b1'], HIDE = ['deck', 'stock'];   // 裏向きで表示する場所
+let PL = null;   // {d, cards, byU, S:{Z, rest, turn}, hist, view, noClick}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; }
+const loc = u => Object.keys(PL.S.Z).find(k => PL.S.Z[k].includes(u));
+// カードを移動。山札は先頭=一番上。舞台は1枠1枚(埋まっていれば、舞台間は入れ替え/それ以外は控え室へ)
+// rest[枠]: 0=スタンド 1=レスト 2=リバース
+function mv(u, to, where) {
+  const s = PL.S, Z = s.Z, from = loc(u);
+  if (from === to && !where) return;
+  const st = s.rest[from] || 0;
+  Z[from] = Z[from].filter(x => x !== u);
+  if (STAGE.includes(to)) {
+    if (Z[to].length) { const o = Z[to][0]; if (STAGE.includes(from)) { Z[from].push(o); s.rest[from] = s.rest[to] || 0; } else Z.wait.push(o); }
+    Z[to] = [u]; s.rest[to] = STAGE.includes(from) ? st : 0;
+    if (STAGE.includes(from) && !Z[from].length) s.rest[from] = 0;
+  } else {
+    if (STAGE.includes(from)) s.rest[from] = 0;
+    if (to === 'deck' && where !== 'bottom') Z.deck.unshift(u); else Z[to].push(u);
+  }
+}
+/*ENDLOGIC*/
+
+function startPlay(d) {
+  const cards = []; let n = 0;
+  Object.entries(d.cards).forEach(([id, k]) => { if (BY[id]) for (let i = 0; i < k; i++) cards.push({ u: ++n, id }); });
+  if (!cards.length) return toast('カードがありません');
+  PL = { d, cards, byU: Object.fromEntries(cards.map(c => [c.u, c])), S: null, hist: [], view: null, noClick: false };
+  newGame();
+  $('#play').classList.remove('hidden'); document.body.classList.add('playing');
+}
+function newGame() {
+  const Z = { deck: shuffle(PL.cards.map(c => c.u)), hand: [], wait: [], stock: [], clock: [], level: [], cx: [], mem: [], f0: [], f1: [], f2: [], b0: [], b1: [] };
+  for (let i = 0; i < 5 && Z.deck.length; i++) Z.hand.push(Z.deck.shift());
+  PL.S = { Z, rest: {}, turn: 1 }; PL.hist = [];
+  renderPlay();
+}
+function act(fn) {   // 操作の前に状態を保存(戻す用)
+  PL.hist.push(JSON.stringify(PL.S)); if (PL.hist.length > 40) PL.hist.shift();
+  fn(); renderPlay();
+}
+function cardHTML(u, down, cls = '') {
+  if (down) return `<div class="th pc back ${cls}" data-u="${u}"></div>`;
+  const c = BY[PL.byU[u].id];
+  return `<div class="th pc ${cls}" data-u="${u}"><img ${c.orientation === 'landscape' ? 'class="land" ' : ''}loading="lazy" src="${esc(c.image)}" alt="${esc(c.name)}" onerror="imgFail(this)"></div>`;
+}
+function renderPlay() {
+  const s = PL.S, Z = s.Z;
+  $('#ptitle').textContent = PL.d.name; $('#pturn').textContent = 'ターン ' + s.turn;
+  const slot = k => `<div class="sl ${k}" data-drop="${k}">${Z[k].length ? cardHTML(Z[k][0], false, 'st' + (s.rest[k] || 0)) : '<i class="ze"></i>'}<small>${ZN[k]}</small></div>`;
+  const zb = (k, extra = '') => {
+    const z = Z[k], t = k === 'deck' ? z[0] : z[z.length - 1];
+    return `<div class="zb" data-z="${k}" data-drop="${k}"><div class="zh"><span>${ZN[k]}</span><b>${z.length}</b></div>
+      <div class="zt">${t != null ? cardHTML(t, HIDE.includes(k)) : '<i class="ze"></i>'}</div>${extra}</div>`;
+  };
+  const deckX = '<button class="zs" data-shuf="1">シャッフル</button><div class="dz-bottom" data-drop="deckB">山札の下へ</div>';
+  const clock = `<div class="zb" data-z="clock" data-drop="clock"><div class="zh"><span>クロック</span><b>${Z.clock.length}</b></div>
+    <div class="fan">${Z.clock.map(u => cardHTML(u, false)).join('') || '<i class="ze"></i>'}</div></div>`;
+  $('#pboard').innerHTML = `<div class="field">
+    <div class="c-stock">${zb('stock')}</div>
+    <div class="stage">${['f0', 'f1', 'f2', 'b0', 'b1'].map(slot).join('')}</div>
+    <div class="c-right">${zb('mem')}${zb('deck', deckX)}${zb('wait')}</div>
+    <div class="c-cx">${zb('cx')}</div><div class="c-clock">${clock}</div><div class="c-level">${zb('level')}</div></div>`;
+  $('#phn').textContent = Z.hand.length;
+  $('#phand').innerHTML = Z.hand.map(u => cardHTML(u, false)).join('') || '<p class="meta">手札なし</p>';
+  if (PL.view) renderView();
+}
+function renderView() {   // 山札・ストックなどの中身(横スクロール。ここからもドラッグで移動できる)
+  const k = PL.view, z = PL.S.Z[k];
+  $('#pvtitle').textContent = `${ZN[k]}（${z.length}枚）${k === 'deck' ? ' 左が一番上' : ''}`;
+  $('#pvact').innerHTML = (k === 'deck' ? '<button data-shuf="1">シャッフル</button>' : '') + (k === 'wait' ? '<button data-refresh="1">リフレッシュ</button>' : '');
+  $('#pvgrid').dataset.drop = k;
+  $('#pvgrid').innerHTML = z.length ? z.map(u => cardHTML(u, false)).join('') : '<p class="meta">カードがありません</p>';
+}
+const openView = k => { PL.view = k; renderView(); $('#pview').classList.remove('hidden'); };
+const closeView = () => { PL.view = null; $('#pview').classList.add('hidden'); };
+
+/* ドラッグ&ドロップ(タッチ/マウス共通)。長押し=カードテキスト、短いタップ=舞台のカードの向きを切替 */
+let DR = null, GH = null, OVER = null;
+const dropAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest('[data-drop]'); };
+const unlock = () => setTimeout(() => { if (PL) PL.noClick = false; }, 80);
+document.addEventListener('pointerdown', e => {
+  if (!PL || e.button > 0) return;
+  const pc = e.target.closest('.pc[data-u]'); if (!pc || !pc.closest('#play')) return;
+  PL.noClick = false;
+  DR = { u: +pc.dataset.u, el: pc, id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, long: false, hidden: pc.classList.contains('back') };
+  DR.timer = setTimeout(() => {
+    if (DR && !DR.moved && !DR.hidden) { DR.long = true; PL.noClick = true; zoom(PL.byU[DR.u].id); }
+  }, 450);
+});
+document.addEventListener('pointermove', e => {
+  if (!DR || e.pointerId !== DR.id) return;
+  if (!DR.moved) {
+    if (DR.long || Math.hypot(e.clientX - DR.x0, e.clientY - DR.y0) < 10) return;
+    DR.moved = true; clearTimeout(DR.timer); PL.noClick = true;
+    GH = DR.el.cloneNode(true); GH.classList.add('ghost'); GH.style.width = DR.el.offsetWidth + 'px';
+    document.body.appendChild(GH); DR.el.classList.add('dragsrc'); document.body.classList.add('dragging');
+  }
+  GH.style.left = e.clientX + 'px'; GH.style.top = e.clientY + 'px';
+  const d = dropAt(e.clientX, e.clientY);
+  if (d !== OVER) { if (OVER) OVER.classList.remove('over'); OVER = d; if (d) d.classList.add('over'); }
+});
+function endDrag(cancel) {
+  if (!DR) return;
+  clearTimeout(DR.timer);
+  const r = DR, tgt = OVER; DR = null; OVER = null;
+  if (tgt) tgt.classList.remove('over');
+  if (GH) { GH.remove(); GH = null; }
+  document.body.classList.remove('dragging'); r.el.classList.remove('dragsrc');
+  if (!PL) return;
+  if (r.moved) {
+    unlock();
+    if (!cancel && tgt) { const to = tgt.dataset.drop; act(() => to === 'deckB' ? mv(r.u, 'deck', 'bottom') : mv(r.u, to)); }
+    return;
+  }
+  if (r.long) return unlock();
+  const k = loc(r.u);
+  if (!cancel && STAGE.includes(k)) { act(() => { PL.S.rest[k] = ((PL.S.rest[k] || 0) + 1) % 3; }); }   // スタンド→レスト→リバース→スタンド
+}
+document.addEventListener('pointerup', () => endDrag(false));
+document.addEventListener('pointercancel', () => endDrag(true));
+$('#play').addEventListener('contextmenu', e => e.preventDefault());
+
+document.addEventListener('click', e => {
+  if (!PL || PL.noClick) return;
+  const t = e.target;
+  if (t.closest('[data-shuf]')) { act(() => shuffle(PL.S.Z.deck)); return toast('山札をシャッフルしました'); }
+  if (t.closest('[data-refresh]')) {
+    if (!PL.S.Z.wait.length) return toast('控え室にカードがありません');
+    act(() => { PL.S.Z.deck = shuffle(PL.S.Z.deck.concat(PL.S.Z.wait)); PL.S.Z.wait = []; });
+    return toast('控え室を山札に戻してシャッフルしました');
+  }
+  const zb = t.closest('#pboard .zb'); if (zb) return openView(zb.dataset.z);   // 山札・ストックなどをタップ → 中身を見る
+});
+$('#pclose').onclick = () => { endDrag(true); PL = null; closeView(); $('#play').classList.add('hidden'); document.body.classList.remove('playing'); };
+$('#pvclose').onclick = closeView;
+$('#pdraw').onclick = () => { if (!PL.S.Z.deck.length) return toast('山札がありません(リフレッシュしてください)'); act(() => mv(PL.S.Z.deck[0], 'hand')); };
+$('#pnext').onclick = () => act(() => {
+  PL.S.turn++;
+  Object.keys(PL.S.rest).forEach(k => { if (PL.S.rest[k] === 1) PL.S.rest[k] = 0; });   // スタンドフェイズ: レストをスタンド(リバースはそのまま)
+  if (PL.S.Z.deck.length) mv(PL.S.Z.deck[0], 'hand'); else toast('山札がありません(リフレッシュしてください)');
+});
+$('#pundo').onclick = () => { if (!PL.hist.length) return toast('これ以上戻せません'); PL.S = JSON.parse(PL.hist.pop()); renderPlay(); };
+$('#pinit').onclick = () => { if (confirm('初期化して最初からやり直しますか？(山札をシャッフルして5枚引きます)')) newGame(); };
 
 /* ---------- 起動 ---------- */
 fetch('cards.json').then(r => r.json()).then(j => {
