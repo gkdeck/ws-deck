@@ -79,13 +79,20 @@
 <!-- 一人回し -->
 <section id="play" class="hidden">
   <header class="pbar"><button id="pclose" aria-label="閉じる">✕</button><b id="ptitle"></b><span id="pturn" class="pturn"></span></header>
+  <div id="pres" class="pres" data-drop="res">
+    <div class="pres-h"><b>効果解決 <span id="presn">0</span></b>
+      <span class="pres-c">山札を<select id="pn" aria-label="捲る枚数"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>枚<button id="pflip" class="pri">捲る</button></span>
+      <span class="pres-c"><button id="pres2wait">全て控え室へ</button><button id="pres2deck">山札の下へ</button></span></div>
+    <div id="presc" class="presc"></div>
+  </div>
   <div id="pboard" class="pboard"></div>
   <div id="pview" class="pvp hidden">
     <div class="pvh"><b id="pvtitle"></b><span id="pvact"></span><button id="pvclose" class="x2" aria-label="閉じる">✕</button></div>
     <div id="pvgrid" class="pvstrip"></div>
   </div>
-  <div class="pctl"><button id="pundo">戻す</button><button id="pinit">初期化</button><button id="pdraw" class="pri">ドロー</button><button id="pnext" class="pri2">次ターン</button></div>
+  <div class="pctl"><button id="pundo">戻す</button><button id="pinit">初期化</button><button id="pmul">マリガン</button><button id="pdraw" class="pri">ドロー</button><button id="pnext" class="pri2">次ターン</button></div>
   <div class="phh">手札 <b id="phn"></b>枚　<small>カードを長押しでテキスト / タップで レスト→リバース→スタンド</small></div>
+  <div id="pmull" class="pmull hidden"><span>控え室に置くカードをタップ <b id="pmn">0</b>枚選択中</span><button id="pmok" class="pri">確定</button><button id="pmno">キャンセル</button></div>
   <div id="phand" class="phand" data-drop="hand"></div>
 </section>
 

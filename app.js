@@ -522,7 +522,7 @@ $('#dname').oninput = e => { cur.name = e.target.value || '名称未設定'; cur
 /* ---------- 一人回し (ドラッグ&ドロップ) ---------- */
 /*PLAYLOGIC*/
 const ZN = { deck: '山札', hand: '手札', wait: '控え室', stock: 'ストック', clock: 'クロック', level: 'レベル', cx: 'CX置場', mem: '思い出',
-  f0: '前列左', f1: '前列中', f2: '前列右', b0: '後列左', b1: '後列右' };
+  f0: '前列左', f1: '前列中', f2: '前列右', b0: '後列左', b1: '後列右', res: '効果解決' };
 const STAGE = ['f0', 'f1', 'f2', 'b0', 'b1'], HIDE = ['deck', 'stock'];   // 裏向きで表示する場所
 let PL = null;   // {d, cards, byU, S:{Z, rest, turn}, hist, view, noClick}
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; }
@@ -549,14 +549,14 @@ function startPlay(d) {
   const cards = []; let n = 0;
   Object.entries(d.cards).forEach(([id, k]) => { if (BY[id]) for (let i = 0; i < k; i++) cards.push({ u: ++n, id }); });
   if (!cards.length) return toast('カードがありません');
-  PL = { d, cards, byU: Object.fromEntries(cards.map(c => [c.u, c])), S: null, hist: [], view: null, noClick: false };
+  PL = { d, cards, byU: Object.fromEntries(cards.map(c => [c.u, c])), S: null, hist: [], view: null, noClick: false, mull: null };
   newGame();
   $('#play').classList.remove('hidden'); document.body.classList.add('playing');
 }
 function newGame() {
-  const Z = { deck: shuffle(PL.cards.map(c => c.u)), hand: [], wait: [], stock: [], clock: [], level: [], cx: [], mem: [], f0: [], f1: [], f2: [], b0: [], b1: [] };
+  const Z = { deck: shuffle(PL.cards.map(c => c.u)), hand: [], wait: [], stock: [], clock: [], level: [], cx: [], mem: [], res: [], f0: [], f1: [], f2: [], b0: [], b1: [] };
   for (let i = 0; i < 5 && Z.deck.length; i++) Z.hand.push(Z.deck.shift());
-  PL.S = { Z, rest: {}, turn: 1 }; PL.hist = [];
+  PL.S = { Z, rest: {}, turn: 1 }; PL.hist = []; PL.mull = null;
   renderPlay();
 }
 function act(fn) {   // 操作の前に状態を保存(戻す用)
@@ -586,7 +586,10 @@ function renderPlay() {
     <div class="c-right">${zb('mem')}${zb('deck', deckX)}${zb('wait')}</div>
     <div class="c-cx">${zb('cx')}</div><div class="c-clock">${clock}</div><div class="c-level">${zb('level')}</div></div>`;
   $('#phn').textContent = Z.hand.length;
-  $('#phand').innerHTML = Z.hand.map(u => cardHTML(u, false)).join('') || '<p class="meta">手札なし</p>';
+  $('#phand').innerHTML = Z.hand.map(u => cardHTML(u, false, PL.mull && PL.mull.has(u) ? 'sel' : '')).join('') || '<p class="meta">手札なし</p>';
+  $('#presn').textContent = Z.res.length;
+  $('#presc').innerHTML = Z.res.map(u => cardHTML(u, false)).join('') || '<p class="meta">ここに山札を捲ったカードや、使用中のカードが置かれます</p>';
+  $('#pmull').classList.toggle('hidden', !PL.mull); $('#pmn').textContent = PL.mull ? PL.mull.size : 0;
   if (PL.view) renderView();
 }
 function renderView() {   // 山札・ストックなどの中身(横スクロール。ここからもドラッグで移動できる)
@@ -597,7 +600,7 @@ function renderView() {   // 山札・ストックなどの中身(横スクロ�
   $('#pvgrid').innerHTML = z.length ? z.map(u => cardHTML(u, false)).join('') : '<p class="meta">カードがありません</p>';
 }
 const openView = k => { PL.view = k; renderView(); $('#pview').classList.remove('hidden'); };
-const closeView = () => { PL.view = null; $('#pview').classList.add('hidden'); };
+const closeView = () => { if (PL) PL.view = null; $('#pview').classList.add('hidden'); };
 
 /* ドラッグ&ドロップ(タッチ/マウス共通)。長押し=カードテキスト、短いタップ=舞台のカードの向きを切替 */
 let DR = null, GH = null, OVER = null;
@@ -638,6 +641,9 @@ function endDrag(cancel) {
     return;
   }
   if (r.long) return unlock();
+  if (!cancel && PL.mull && loc(r.u) === 'hand') {   // マリガン中: 手札をタップで選択/解除
+    PL.mull.has(r.u) ? PL.mull.delete(r.u) : PL.mull.add(r.u); return renderPlay();
+  }
   const k = loc(r.u);
   if (!cancel && STAGE.includes(k)) { act(() => { PL.S.rest[k] = ((PL.S.rest[k] || 0) + 1) % 3; }); }   // スタンド→レスト→リバース→スタンド
 }
@@ -656,7 +662,7 @@ document.addEventListener('click', e => {
   }
   const zb = t.closest('#pboard .zb'); if (zb) return openView(zb.dataset.z);   // 山札・ストックなどをタップ → 中身を見る
 });
-$('#pclose').onclick = () => { endDrag(true); PL = null; closeView(); $('#play').classList.add('hidden'); document.body.classList.remove('playing'); };
+$('#pclose').onclick = () => { endDrag(true); closeView(); PL = null; $('#play').classList.add('hidden'); document.body.classList.remove('playing'); };
 $('#pvclose').onclick = closeView;
 $('#pdraw').onclick = () => { if (!PL.S.Z.deck.length) return toast('山札がありません(リフレッシュしてください)'); act(() => mv(PL.S.Z.deck[0], 'hand')); };
 $('#pnext').onclick = () => act(() => {
@@ -664,7 +670,24 @@ $('#pnext').onclick = () => act(() => {
   Object.keys(PL.S.rest).forEach(k => { if (PL.S.rest[k] === 1) PL.S.rest[k] = 0; });   // スタンドフェイズ: レストをスタンド(リバースはそのまま)
   if (PL.S.Z.deck.length) mv(PL.S.Z.deck[0], 'hand'); else toast('山札がありません(リフレッシュしてください)');
 });
-$('#pundo').onclick = () => { if (!PL.hist.length) return toast('これ以上戻せません'); PL.S = JSON.parse(PL.hist.pop()); renderPlay(); };
+$('#pflip').onclick = () => {   // 山札をN枚捲る(1〜6) → 効果解決領域へ
+  const n = +$('#pn').value, Z = PL.S.Z; if (!Z.deck.length) return toast('山札がありません(リフレッシュしてください)');
+  act(() => { for (let i = 0; i < n && Z.deck.length; i++) mv(Z.deck[0], 'res'); });
+};
+$('#pres2wait').onclick = () => { const Z = PL.S.Z; if (!Z.res.length) return; act(() => { Z.wait.push(...Z.res); Z.res = []; }); };
+$('#pres2deck').onclick = () => { const Z = PL.S.Z; if (!Z.res.length) return; act(() => { Z.deck.push(...Z.res); Z.res = []; }); };
+$('#pmul').onclick = () => { PL.mull = PL.mull ? null : new Set(); renderPlay(); };   // マリガン: 戻す手札を選ぶ
+$('#pmno').onclick = () => { PL.mull = null; renderPlay(); };
+$('#pmok').onclick = () => {
+  const sel = [...PL.mull]; if (!sel.length) return toast('控え室に置くカードを選んでください');
+  const Z = PL.S.Z; PL.mull = null;
+  act(() => {   // ヴァイスのマリガン: 選んだ手札を控え室に置き、同じ枚数を山札から引く
+    Z.hand = Z.hand.filter(u => !sel.includes(u)); Z.wait.push(...sel);
+    for (let i = 0; i < sel.length && Z.deck.length; i++) Z.hand.push(Z.deck.shift());
+  });
+  toast(`${sel.length}枚を控え室に置いて引き直しました`);
+};
+$('#pundo').onclick = () => { if (!PL.hist.length) return toast('これ以上戻せません'); PL.S = JSON.parse(PL.hist.pop()); PL.mull = null; renderPlay(); };
 $('#pinit').onclick = () => { if (confirm('初期化して最初からやり直しますか？(山札をシャッフルして5枚引きます)')) newGame(); };
 
 /* ---------- 起動 ---------- */
