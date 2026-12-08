@@ -206,7 +206,7 @@ html,body,button,.th,.chip,summary{touch-action:manipulation}
 .tcap{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .tcap small{color:var(--sub)}
 .rb{background:var(--pink);color:#fff;border-radius:999px;padding:0 .8em;font-size:12px;font-weight:700}
-.tshop{font-size:13px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.tshop{font-size:13px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
 .credit{text-align:center;margin-top:18px}
 @media (min-width:700px){.tgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
