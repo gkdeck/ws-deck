@@ -206,10 +206,17 @@ html,body,button,.th,.chip,summary{touch-action:manipulation}
 .tcap{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .tcap small{color:var(--sub)}
 .rb{background:var(--pink);color:#fff;border-radius:999px;padding:0 .8em;font-size:12px;font-weight:700}
-.tshop{font-size:13px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.tshop{font-size:13px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
 .credit{text-align:center;margin-top:18px}
 @media (min-width:700px){.tgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
+/* 山札の上/下を選ぶダイアログ */
+.pask{position:fixed;inset:0;z-index:36;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}
+.pask-box{background:#fff;border-top:6px solid var(--pink);border-radius:20px;padding:18px;width:min(100%,360px);display:flex;flex-direction:column;gap:12px;text-align:center}
+.pask-b{display:flex;gap:8px}
+.pask-b button{flex:1;padding:.9em 0;font-weight:700}
+/* 大会ページ: 検索バーを中央に(input は inline-block のため auto マージンが効かなかった) */
+#tour>.search,#search>.search,#home>.search{display:block}
 /* 一人回し */
 #play{position:fixed;inset:0;z-index:15;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);
   user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -219,9 +226,9 @@ html,body,button,.th,.chip,summary{touch-action:manipulation}
 .pturn{font-weight:700}
 .pboard{flex:1;overflow:auto;padding:10px}
 /* 盤面: 左=ストック/CX/レベル  中=舞台/クロック  右=思い出/山札/控え室 */
-.field{display:grid;grid-template-columns:var(--zc) 1fr var(--zc);grid-template-areas:"stock stage right" "cx clock right" "level clock right";gap:8px;align-items:start}
-.c-stock{grid-area:stock}.stage{grid-area:stage}.c-right{grid-area:right;display:flex;flex-direction:column;gap:8px}
-.c-cx{grid-area:cx}.c-clock{grid-area:clock}.c-level{grid-area:level}
+.field{display:grid;grid-template-columns:var(--zc) 1fr var(--zc);grid-template-areas:"left stage right" "left clock right";gap:8px;align-items:start}
+.c-left{grid-area:left;display:flex;flex-direction:column;gap:8px}.stage{grid-area:stage}.c-right{grid-area:right;display:flex;flex-direction:column;gap:8px}
+.c-clock{grid-area:clock}
 .stage{display:grid;grid-template-columns:repeat(6,1fr);gap:6px 4px;background:#fff;border:2px solid var(--line);border-radius:16px;padding:8px 4px}
 .sl{grid-column:span 2;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:8px;padding:2px 0}
 .sl.b0{grid-column:2/4}.sl.b1{grid-column:4/6}
@@ -237,8 +244,6 @@ html,body,button,.th,.chip,summary{touch-action:manipulation}
 .zt{width:100%;display:flex;justify-content:center}
 .zt .th,.zt .ze{width:var(--zt)}
 .zs{padding:.2em .5em;font-size:10px;background:var(--green-soft)}
-.dz-bottom{display:none;font-size:10px;font-weight:700;color:var(--pink);border:2px dashed var(--pink);border-radius:8px;padding:4px 2px;text-align:center}
-.dragging .dz-bottom{display:block}
 .c-clock .zb{width:100%}
 .fan{display:flex;justify-content:center;align-items:center;width:100%;min-height:72px}
 .fan .th,.fan .ze{width:var(--fan);flex:none}

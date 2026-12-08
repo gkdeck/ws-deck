@@ -577,14 +577,14 @@ function renderPlay() {
     return `<div class="zb" data-z="${k}" data-drop="${k}"><div class="zh"><span>${ZN[k]}</span><b>${z.length}</b></div>
       <div class="zt">${t != null ? cardHTML(t, HIDE.includes(k)) : '<i class="ze"></i>'}</div>${extra}</div>`;
   };
-  const deckX = '<button class="zs" data-shuf="1">シャッフル</button><div class="dz-bottom" data-drop="deckB">山札の下へ</div>';
+  const deckX = '<button class="zs" data-shuf="1">シャッフル</button>';
   const clock = `<div class="zb" data-z="clock" data-drop="clock"><div class="zh"><span>クロック</span><b>${Z.clock.length}</b></div>
     <div class="fan">${Z.clock.map(u => cardHTML(u, false)).join('') || '<i class="ze"></i>'}</div></div>`;
   $('#pboard').innerHTML = `<div class="field">
-    <div class="c-stock">${zb('stock')}</div>
+    <div class="c-left">${zb('stock')}${zb('cx')}${zb('level')}</div>
     <div class="stage">${['f0', 'f1', 'f2', 'b0', 'b1'].map(slot).join('')}</div>
     <div class="c-right">${zb('mem')}${zb('deck', deckX)}${zb('wait')}</div>
-    <div class="c-cx">${zb('cx')}</div><div class="c-clock">${clock}</div><div class="c-level">${zb('level')}</div></div>`;
+    <div class="c-clock">${clock}</div></div>`;
   $('#phn').textContent = Z.hand.length;
   $('#phand').innerHTML = Z.hand.map(u => cardHTML(u, false, PL.mull && PL.mull.has(u) ? 'sel' : '')).join('') || '<p class="meta">手札なし</p>';
   $('#presn').textContent = Z.res.length;
@@ -637,7 +637,11 @@ function endDrag(cancel) {
   if (!PL) return;
   if (r.moved) {
     unlock();
-    if (!cancel && tgt) { const to = tgt.dataset.drop; act(() => to === 'deckB' ? mv(r.u, 'deck', 'bottom') : mv(r.u, to)); }
+    if (!cancel && tgt) {
+      const to = tgt.dataset.drop;
+      if (to === 'deck') { if (loc(r.u) !== 'deck') askDeck(r.u); }   // 山札に置くときは上/下を選ぶ
+      else act(() => mv(r.u, to));
+    }
     return;
   }
   if (r.long) return unlock();
@@ -647,6 +651,17 @@ function endDrag(cancel) {
   const k = loc(r.u);
   if (!cancel && STAGE.includes(k)) { act(() => { PL.S.rest[k] = ((PL.S.rest[k] || 0) + 1) % 3; }); }   // スタンド→レスト→リバース→スタンド
 }
+function askDeck(u) { PL.ask = u; $('#pask').classList.remove('hidden'); }
+function askDone(where) {
+  $('#pask').classList.add('hidden');
+  const u = PL && PL.ask; if (u == null) return;
+  PL.ask = null;
+  if (where) act(() => mv(u, 'deck', where));
+}
+$('#askTop').onclick = () => askDone('top');
+$('#askBot').onclick = () => askDone('bottom');
+$('#askNo').onclick = () => askDone(null);
+$('#pask').addEventListener('click', e => { if (e.target.id === 'pask') askDone(null); });
 document.addEventListener('pointerup', () => endDrag(false));
 document.addEventListener('pointercancel', () => endDrag(true));
 $('#play').addEventListener('contextmenu', e => e.preventDefault());
@@ -662,7 +677,7 @@ document.addEventListener('click', e => {
   }
   const zb = t.closest('#pboard .zb'); if (zb) return openView(zb.dataset.z);   // 山札・ストックなどをタップ → 中身を見る
 });
-$('#pclose').onclick = () => { endDrag(true); closeView(); PL = null; $('#play').classList.add('hidden'); document.body.classList.remove('playing'); };
+$('#pclose').onclick = () => { endDrag(true); closeView(); $('#pask').classList.add('hidden'); PL = null; $('#play').classList.add('hidden'); document.body.classList.remove('playing'); };
 $('#pvclose').onclick = closeView;
 $('#pdraw').onclick = () => { if (!PL.S.Z.deck.length) return toast('山札がありません(リフレッシュしてください)'); act(() => mv(PL.S.Z.deck[0], 'hand')); };
 $('#pnext').onclick = () => act(() => {
