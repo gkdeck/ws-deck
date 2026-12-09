@@ -530,16 +530,20 @@ const loc = u => Object.keys(PL.S.Z).find(k => PL.S.Z[k].includes(u));
 // カードを移動。山札は先頭=一番上。舞台は1枠1枚(埋まっていれば、舞台間は入れ替え/それ以外は控え室へ)
 // rest[枠]: 0=スタンド 1=レスト 2=リバース
 function mv(u, to, where) {
-  const s = PL.S, Z = s.Z, from = loc(u);
+  const s = PL.S, Z = s.Z, from = loc(u), rk = k => 'r_' + k;   // r_枠 = その枠のキャラに搭乗しているカード
   if (from === to && !where) return;
   const st = s.rest[from] || 0;
   Z[from] = Z[from].filter(x => x !== u);
   if (STAGE.includes(to)) {
-    if (Z[to].length) { const o = Z[to][0]; if (STAGE.includes(from)) { Z[from].push(o); s.rest[from] = s.rest[to] || 0; } else Z.wait.push(o); }
+    if (Z[to].length) {
+      const o = Z[to][0];
+      if (STAGE.includes(from)) { Z[from].push(o); s.rest[from] = s.rest[to] || 0; [Z[rk(from)], Z[rk(to)]] = [Z[rk(to)], Z[rk(from)]]; }   // 舞台どうしは搭乗カードごと入れ替え
+      else { Z.wait.push(o, ...Z[rk(to)]); Z[rk(to)] = []; }
+    } else if (STAGE.includes(from)) { Z[rk(to)] = Z[rk(from)]; Z[rk(from)] = []; }   // 空き枠へ移動: 搭乗カードも一緒に
     Z[to] = [u]; s.rest[to] = STAGE.includes(from) ? st : 0;
     if (STAGE.includes(from) && !Z[from].length) s.rest[from] = 0;
   } else {
-    if (STAGE.includes(from)) s.rest[from] = 0;
+    if (STAGE.includes(from)) { s.rest[from] = 0; Z.wait.push(...Z[rk(from)]); Z[rk(from)] = []; }   // 舞台を離れる: 搭乗カードは控え室へ
     if (to === 'deck' && where !== 'bottom') Z.deck.unshift(u); else Z[to].push(u);
   }
 }
@@ -554,7 +558,7 @@ function startPlay(d) {
   $('#play').classList.remove('hidden'); document.body.classList.add('playing');
 }
 function newGame() {
-  const Z = { deck: shuffle(PL.cards.map(c => c.u)), hand: [], wait: [], stock: [], clock: [], level: [], cx: [], mem: [], res: [], f0: [], f1: [], f2: [], b0: [], b1: [] };
+  const Z = { deck: shuffle(PL.cards.map(c => c.u)), hand: [], wait: [], stock: [], clock: [], level: [], cx: [], mem: [], res: [], f0: [], f1: [], f2: [], b0: [], b1: [], r_f0: [], r_f1: [], r_f2: [], r_b0: [], r_b1: [] };
   for (let i = 0; i < 5 && Z.deck.length; i++) Z.hand.push(Z.deck.shift());
   PL.S = { Z, rest: {}, turn: 1 }; PL.hist = []; PL.mull = null;
   renderPlay();
@@ -563,15 +567,20 @@ function act(fn) {   // 操作の前に状態を保存(戻す用)
   PL.hist.push(JSON.stringify(PL.S)); if (PL.hist.length > 40) PL.hist.shift();
   fn(); renderPlay();
 }
-function cardHTML(u, down, cls = '') {
-  if (down) return `<div class="th pc back ${cls}" data-u="${u}"></div>`;
+function cardHTML(u, down, cls = '', style = '') {
+  const sa = style ? ` style="${style}"` : '';
+  if (down) return `<div class="th pc back ${cls}" data-u="${u}"${sa}></div>`;
   const c = BY[PL.byU[u].id];
-  return `<div class="th pc ${cls}" data-u="${u}"><img ${c.orientation === 'landscape' ? 'class="land" ' : ''}loading="lazy" src="${esc(c.image)}" alt="${esc(c.name)}" onerror="imgFail(this)"></div>`;
+  return `<div class="th pc ${cls}" data-u="${u}"${sa}><img ${c.orientation === 'landscape' ? 'class="land" ' : ''}loading="lazy" src="${esc(c.image)}" alt="${esc(c.name)}" onerror="imgFail(this)"></div>`;
 }
 function renderPlay() {
   const s = PL.S, Z = s.Z;
   $('#ptitle').textContent = PL.d.name; $('#pturn').textContent = 'ターン ' + s.turn;
-  const slot = k => `<div class="sl ${k}" data-drop="${k}">${Z[k].length ? cardHTML(Z[k][0], false, 'st' + (s.rest[k] || 0)) : '<i class="ze"></i>'}<small>${ZN[k]}</small></div>`;
+  const slot = k => {
+    const rs = Z['r_' + k], c = Z[k].length ? cardHTML(Z[k][0], false, 'st' + (s.rest[k] || 0)) : '<i class="ze"></i>';
+    const under = rs.map((u, i) => cardHTML(u, false, 'rdr', `--i:${i}`)).join('');   // 搭乗カード: 横向きで下敷き
+    return `<div class="sl ${k}" data-drop="${k}"><div class="slc">${under}${c}${rs.length ? `<span class="rbd" data-k="${k}">搭乗${rs.length}</span>` : ''}</div><small>${ZN[k]}</small></div>`;
+  };
   const zb = (k, extra = '') => {
     const z = Z[k], t = k === 'deck' ? z[0] : z[z.length - 1];
     return `<div class="zb" data-z="${k}" data-drop="${k}"><div class="zh"><span>${ZN[k]}</span><b>${z.length}</b></div>
@@ -591,6 +600,7 @@ function renderPlay() {
   $('#presc').innerHTML = Z.res.map(u => cardHTML(u, false)).join('') || '<p class="meta">ここに山札を捲ったカードや、使用中のカードが置かれます</p>';
   $('#pmull').classList.toggle('hidden', !PL.mull); $('#pmn').textContent = PL.mull ? PL.mull.size : 0;
   if (PL.view) renderView();
+  if (PL.ride) renderRide();
 }
 function renderView() {   // 山札・ストックなどの中身(横スクロール。ここからもドラッグで移動できる)
   const k = PL.view, z = PL.S.Z[k];
@@ -608,7 +618,7 @@ const dropAt = (x, y) => { const el = document.elementFromPoint(x, y); return el
 const unlock = () => setTimeout(() => { if (PL) PL.noClick = false; }, 80);
 document.addEventListener('pointerdown', e => {
   if (!PL || e.button > 0) return;
-  const pc = e.target.closest('.pc[data-u]'); if (!pc || !pc.closest('#play')) return;
+  const pc = e.target.closest('.pc[data-u]'); if (!pc || !pc.closest('#play, #pride')) return;
   PL.noClick = false;
   DR = { u: +pc.dataset.u, el: pc, id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, long: false, hidden: pc.classList.contains('back') };
   DR.timer = setTimeout(() => {
@@ -639,7 +649,10 @@ function endDrag(cancel) {
     unlock();
     if (!cancel && tgt) {
       const to = tgt.dataset.drop;
-      if (to === 'deck') { if (loc(r.u) !== 'deck') askDeck(r.u); }   // 山札に置くときは上/下を選ぶ
+      const Z = PL.S.Z, from = loc(r.u);
+      if (to === 'deck') { if (from !== 'deck') askDeck(r.u); }   // 山札に置くときは上/下を選ぶ
+      else if (from === 'r_' + to) { /* 搭乗中のカードを元の枠に戻しても何もしない */ }
+      else if (STAGE.includes(to) && Z[to].length && Z[to][0] !== r.u && canBoard(BY[PL.byU[r.u].id])) askBoard(r.u, to);   // 搭乗できるカードを舞台のカードに重ねた
       else act(() => mv(r.u, to));
     }
     return;
@@ -649,7 +662,10 @@ function endDrag(cancel) {
     PL.mull.has(r.u) ? PL.mull.delete(r.u) : PL.mull.add(r.u); return renderPlay();
   }
   const k = loc(r.u);
-  if (!cancel && STAGE.includes(k)) { act(() => { PL.S.rest[k] = ((PL.S.rest[k] || 0) + 1) % 3; }); }   // スタンド→レスト→リバース→スタンド
+  if (!cancel && k && k.startsWith('r_')) {   // 下敷きの搭乗カードをタップ → そのカードの詳細(画像・テキスト)
+    const id = PL.byU[r.u].id; setTimeout(() => { if (PL) zoom(id); }, 60); return;
+  }
+  if (!cancel && STAGE.includes(k)) act(() => { PL.S.rest[k] = ((PL.S.rest[k] || 0) + 1) % 3; });   // 搭乗元のカードも通常どおり スタンド→レスト→リバース→スタンド   // スタンド→レスト→リバース→スタンド
 }
 function askDeck(u) { PL.ask = u; $('#pask').classList.remove('hidden'); }
 function askDone(where) {
@@ -662,6 +678,42 @@ $('#askTop').onclick = () => askDone('top');
 $('#askBot').onclick = () => askDone('bottom');
 $('#askNo').onclick = () => askDone(null);
 $('#pask').addEventListener('click', e => { if (e.target.id === 'pask') askDone(null); });
+/* 搭乗: 【起】搭乗 を持つカードを、舞台のカードに重ねると「搭乗させますか？」 → 横向きで下敷き(マーカー) */
+const RIDE_RE = /【起】\s*搭乗\s*［[^］]*「([^」]+)」のマーカー/;
+const canBoard = c => /【起】\s*搭乗/.test(c.effectText || '');
+function askBoard(u, to) {
+  const c = BY[PL.byU[u].id], h = BY[PL.byU[PL.S.Z[to][0]].id], t = (c.effectText || '').match(RIDE_RE);
+  PL.board = { u, to };
+  $('#pbrdt').textContent = `「${c.name}」を「${h.name}」に搭乗させますか？`;
+  $('#pbrdn').textContent = t && t[1] !== h.name ? `※このカードの搭乗先は「${t[1]}」です` : '';
+  $('#pbrd').classList.remove('hidden');
+}
+function brdClose() { $('#pbrd').classList.add('hidden'); if (PL) PL.board = null; }
+$('#brdYes').onclick = () => { const b = PL.board; brdClose(); if (b) act(() => mv(b.u, 'r_' + b.to)); };
+$('#brdPlace').onclick = () => { const b = PL.board; brdClose(); if (b) act(() => mv(b.u, b.to)); };
+$('#brdNo').onclick = brdClose;
+$('#pbrd').addEventListener('click', e => { if (e.target.id === 'pbrd') brdClose(); });
+
+function openRide(k) { PL.ride = k; renderRide(); }
+function closeRide() { if (PL) PL.ride = null; $('#pride').classList.add('hidden'); }
+function renderRide() {   // 搭乗中のカード一覧(外す先: 手札/控え室)
+  const k = PL.ride, Z = PL.S.Z, rs = k ? Z['r_' + k] : [];
+  if (!k || !Z[k].length || !rs.length) return closeRide();
+  const h = BY[PL.byU[Z[k][0]].id];
+  $('#pridebody').innerHTML = `<b>搭乗中のカード</b><small class="meta">${esc(h.name)}（${ZN[k]}）</small>` + rs.map(u => {
+    const c = BY[PL.byU[u].id];
+    return `<div class="rrow">${cardHTML(u, false)}<div class="rinf"><b>${esc(c.name)}</b><small>${esc(info(c))}</small>
+      <div class="rbt"><button data-rto="hand" data-ru="${u}">手札へ</button><button data-rto="wait" data-ru="${u}">控え室へ</button></div></div></div>`;
+  }).join('') + '<div class="rfoot"><button id="rcyc">向きを切り替え</button><button id="rcls">閉じる</button></div>';
+  $('#pride').classList.remove('hidden');
+}
+$('#pride').addEventListener('click', e => {
+  const t = e.target;
+  if (t.id === 'pride' || t.id === 'rcls') return closeRide();
+  const b = t.closest('[data-rto]'); if (b) return act(() => mv(+b.dataset.ru, b.dataset.rto));
+  if (t.id === 'rcyc') { const k = PL.ride; act(() => { PL.S.rest[k] = ((PL.S.rest[k] || 0) + 1) % 3; }); }
+});
+$('#pride').addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerup', () => endDrag(false));
 document.addEventListener('pointercancel', () => endDrag(true));
 $('#play').addEventListener('contextmenu', e => e.preventDefault());
@@ -675,9 +727,10 @@ document.addEventListener('click', e => {
     act(() => { PL.S.Z.deck = shuffle(PL.S.Z.deck.concat(PL.S.Z.wait)); PL.S.Z.wait = []; });
     return toast('控え室を山札に戻してシャッフルしました');
   }
+  const bd = t.closest('.rbd'); if (bd) return openRide(bd.dataset.k);   // 「搭乗n」バッジ → 搭乗中のカード一覧(外す操作)
   const zb = t.closest('#pboard .zb'); if (zb) return openView(zb.dataset.z);   // 山札・ストックなどをタップ → 中身を見る
 });
-$('#pclose').onclick = () => { endDrag(true); closeView(); $('#pask').classList.add('hidden'); PL = null; $('#play').classList.add('hidden'); document.body.classList.remove('playing'); };
+$('#pclose').onclick = () => { endDrag(true); closeView(); $('#pask').classList.add('hidden'); brdClose(); closeRide(); PL = null; $('#play').classList.add('hidden'); document.body.classList.remove('playing'); };
 $('#pvclose').onclick = closeView;
 $('#pdraw').onclick = () => { if (!PL.S.Z.deck.length) return toast('山札がありません(リフレッシュしてください)'); act(() => mv(PL.S.Z.deck[0], 'hand')); };
 $('#pnext').onclick = () => act(() => {

@@ -315,3 +315,23 @@ html,body,button,.th,.chip,summary{touch-action:manipulation}
   .pres{margin-top:12px}
   .phh small{font-size:12px}
 }
+
+/* 搭乗: 舞台のカードの下に、搭乗カードを横向きで敷く */
+.slc{position:relative;width:100%;max-width:var(--sl)}
+.slc .th:not(.rdr){position:relative;z-index:1}
+.slc .rdr{position:absolute;left:0;top:0;width:100%;z-index:0;box-shadow:0 0 0 1.5px var(--pink);
+  transform:translate(calc(var(--i) * 4%),calc(26% + var(--i) * 9%)) rotate(90deg)}
+.rbd{position:absolute;right:-6px;bottom:-4px;z-index:2;background:var(--pink);color:#fff;font-size:10px;font-weight:700;border-radius:999px;padding:0 6px;pointer-events:none}
+#pbrd{z-index:36}
+#pride{z-index:26;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pride-box{text-align:left;max-height:80dvh;overflow:auto}
+.rrow{display:flex;gap:10px;margin-top:10px;align-items:center}
+.rrow .th{width:62px;flex:none}
+.rinf{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rinf small{color:var(--sub)}
+.rbt{display:flex;gap:6px;margin-top:4px}
+.rbt button,.rfoot button{padding:.4em .9em;font-size:13px}
+.rfoot{display:flex;gap:8px;margin-top:14px}
+.rfoot #rcyc{background:var(--green);color:#fff;font-weight:700}
+
+.rbd{pointer-events:auto;cursor:pointer;padding:2px 8px;font-size:11px}
